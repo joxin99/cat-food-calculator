@@ -573,7 +573,24 @@ function calc() {
     cook: $("cook").selectedOptions[0].textContent,
     rows: rows.map(([nm,val,v,mn,mx]) => ({ nm, val, v, mn, mx, ok: v>=mn && (mx==null||v<=mx) })),
     recs: recs.slice(0, 6), tips: tips.slice(0, 5), fixes: fixes.slice(0, 5),
+    // 补剂处方：由缺口直接换算（整批总量），导出图独立板块
+    rx: buildRx(),
   };
+
+  function buildRx() {
+    const rx = [];
+    if (caNeed > 0) rx.push({ name: "碳酸钙粉", dose: `${(caNeed/0.4/1000).toFixed(1)} g`, note: "或蛋壳粉 " + (caNeed/0.38/1000).toFixed(1) + " g" });
+    if (taNeed > 0) rx.push({ name: "牛磺酸粉", dose: `${taNeed.toFixed(0)} mg`, note: "分装后冷冻保存，喂前加" });
+    if (vdNeed > 0) rx.push({ name: "维生素 D3", dose: `${vdNeed.toFixed(0)} IU`, note: "VD3 液或胶囊" });
+    if (veNeed > 0) rx.push({ name: "维生素 E", dose: `${veNeed.toFixed(0)} IU`, note: "加鱼油时需再增加" });
+    if (b1Need > 0) rx.push({ name: "维生素 B1", dose: `${b1Need.toFixed(1)} mg`, note: "B族片碾碎，凉后加入" });
+    if (ioNeed > 0) rx.push({ name: "碘（海带/碘化钾）", dose: `${ioNeed.toFixed(0)} µg`, note: "≈225µg/粒海带片 " + (ioNeed/225).toFixed(1) + " 粒" });
+    if (P.zn < stdMin(9)) rx.push({ name: "锌（葡萄糖酸锌/螯合锌）", dose: `${(stdMin(9)*M - zn).toFixed(0)} mg 元素锌`, note: "" });
+    if (P.mn < stdMin(11)) rx.push({ name: "锰片", dose: `${(stdMin(11)*M - mn).toFixed(1)} mg`, note: "较难单补，可用预混粉" });
+    if (P.fe < stdMin(12)) rx.push({ name: "螯合铁", dose: `${(stdMin(12)*M - fe).toFixed(1)} mg`, note: "仅缺时补，勿过量" });
+    if (P.ch < stdMin(14)) rx.push({ name: "胆碱（蛋黄或胆碱片）", dose: `${(stdMin(14)*M - ch).toFixed(0)} mg`, note: "可加鸡蛋替代" });
+    return rx;
+  }
 
   // 分餐建议
   const mealPlans = [[2,"两餐（早晚）"],[3,"三餐（早中晚）"],[4,"四餐（少食多餐）"]];
@@ -660,6 +677,7 @@ $("btnExport").addEventListener("click", () => {
   H += 96; // 关键指标 2行
   H += 120; // ME供能比
   H += 40 + d.rows.length*30 + 8; // 校验表
+  H += d.rx && d.rx.length ? 44 + d.rx.length*30 + 8 : 0; // 补剂处方
   H += d.fixes.length ? 40 + d.fixes.length*44 : 0;
   H += d.tips.length ? 40 + d.tips.length*40 : 0;
   H += d.recs.length ? 40 + d.recs.length*44 : 0;
@@ -732,6 +750,27 @@ $("btnExport").addEventListener("click", () => {
     x.strokeStyle = line; x.beginPath(); x.moveTo(PAD+16, ry+28); x.lineTo(W-PAD-16, ry+28); x.stroke();
   });
   y += tblH + 14;
+
+  // 补剂处方板块（缺口→具体补剂+剂量，整批）
+  if (d.rx && d.rx.length) {
+    const rxH = 44 + d.rx.length*30;
+    panel(rxH);
+    x.fillStyle = badC; x.font = "bold 15px -apple-system, PingFang SC, sans-serif";
+    x.fillText("补剂处方（整批总量，放凉至 40°C 以下再加入）", PAD+16, y+14);
+    x.font = "13px -apple-system, PingFang SC, sans-serif";
+    d.rx.forEach((it,i) => {
+      const ry = y+44+i*30;
+      x.fillStyle = fg; x.fillText(it.name, PAD+16, ry+6);
+      x.fillStyle = badC; x.font = "bold 13px -apple-system, PingFang SC, sans-serif";
+      x.textAlign = "right"; x.fillText(it.dose, W-PAD-200, ry+6);
+      x.font = "13px -apple-system, PingFang SC, sans-serif";
+      x.fillStyle = sub;
+      if (it.note) x.fillText(it.note, W-PAD-190, ry+6);
+      x.textAlign = "left"; x.fillStyle = fg; x.font = "13px -apple-system, PingFang SC, sans-serif";
+      x.strokeStyle = line; x.beginPath(); x.moveTo(PAD+16, ry+28); x.lineTo(W-PAD-16, ry+28); x.stroke();
+    });
+    y += rxH + 14;
+  }
 
   // 建议区（换肉方案 / 结构调整 / 补剂）
   const drawList = (title, items, color) => {
