@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>猫咪熟自制配比计算器</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: var(--font-sans, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif); color: var(--foreground, #1a1a1a); background: var(--background, #fafafa); font-size:14px; line-height:1.6; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 20px 16px 60px; position: relative; }
+  .btn-export { position: absolute; top: 22px; right: 16px; padding: 8px 16px; border: 1px solid var(--border, #ccc); border-radius: var(--radius-pill, 999px); background: var(--secondary, #f2f2f2); color: var(--foreground, #1a1a1a); font-size: 13px; cursor: pointer; }
+  .btn-export:hover { background: var(--primary, #3b82f6); color: #fff; border-color: var(--primary, #3b82f6); }
+  .tpl-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom: 6px; }
+  .tpl-btn { padding: 6px 14px; border: 1px solid var(--border, #ccc); border-radius: var(--radius-pill, 999px); background: var(--secondary, #f2f2f2); color: var(--foreground, #1a1a1a); font-size: 12.5px; cursor: pointer; }
+  .tpl-btn:hover { border-color: var(--primary, #3b82f6); color: var(--primary, #3b82f6); }
+  .tpl-desc { font-size: 12px; color: var(--muted-foreground, #888); margin-bottom: 10px; }
+  .saved-item { display:flex; align-items:center; gap:8px; padding: 6px 0; border-bottom: 1px dashed var(--border, #eee); font-size: 13px; }
+  .saved-item:last-child { border-bottom: none; }
+  .saved-name { flex:1; }
+  .mini-btn { padding: 3px 10px; border: 1px solid var(--border, #ccc); border-radius: var(--radius-pill, 999px); background: transparent; color: var(--foreground, #1a1a1a); font-size: 12px; cursor: pointer; }
+  .mini-btn:hover { border-color: var(--primary, #3b82f6); color: var(--primary, #3b82f6); }
+  .mini-btn.del:hover { border-color: var(--destructive, #b42318); color: var(--destructive, #b42318); }
+  .meal-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(110px,1fr)); gap: 8px; margin-top: 8px; }
+  .meal-box { padding: 10px 12px; border: 1px solid var(--border, #eee); border-radius: var(--radius-sm, 10px); background: var(--secondary, #fafafa); }
+  .meal-box .l { font-size: 11.5px; color: var(--muted-foreground, #888); }
+  .meal-box .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (max-width: 640px) {
+    .wrap { padding: 14px 10px 50px; }
+    h1 { font-size: 19px; padding-right: 120px; }
+    .btn-export { position: static; display:block; margin-bottom: 12px; width: fit-content; }
+    .food-row { flex-wrap: wrap; }
+    .row-total { width: auto; text-align: left; }
+    .big { font-size: 20px; }
+  }  h1 { font-size: 22px; margin: 8px 0 4px; }
+  .sub { color: var(--muted-foreground, #666); font-size: 13px; margin-bottom: 20px; }
+  .card { background: var(--card, #fff); border: 1px solid var(--border, #e2e2e2); border-radius: var(--radius, 16px); padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  label.f { display:block; font-size: 12px; color: var(--muted-foreground, #666); margin-bottom: 2px; }
+  input[type=number], select { width:100%; padding: 7px 9px; border: 1px solid var(--border, #ccc); border-radius: var(--radius-sm, 10px); font-size: 14px; background: var(--input, #fff); color: inherit; }
+  input:focus, select:focus { outline: 2px solid var(--primary, #3b82f6); outline-offset:-1px; }
+  .search { width:100%; margin-bottom: 10px; }
+  .cat-title { font-size: 12px; font-weight: 600; color: var(--muted-foreground, #888); margin: 10px 0 4px; letter-spacing: .5px; }
+  .food-row { display:flex; align-items:center; gap:10px; padding: 5px 0; border-bottom: 1px dashed var(--border, #eee); }
+  .food-row:last-child { border-bottom:none; }
+  .food-name { flex:1; font-size: 13.5px; }
+  .food-name small { display:block; color: var(--muted-foreground, #999); font-size: 11px; }
+  .food-row input[type=number] { width: 90px; }
+  .food-row .unit { font-size: 12px; color: var(--muted-foreground, #999); width: 22px; }
+  .row-total { font-size: 12px; color: var(--muted-foreground, #999); width: 90px; text-align: right; font-variant-numeric: tabular-nums; }
+  table { width:100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border, #eee); font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-size: 12px; color: var(--muted-foreground, #888); font-weight: 600; }
+  .badge { display:inline-block; padding: 1px 8px; border-radius: var(--radius-pill, 999px); font-size: 11.5px; font-weight: 500; }
+  .ok { background: var(--success-surface, #e7f6ec); color: var(--success, #1a7f37); }
+  .warn { background: var(--warning-surface, #fdf3d7); color: var(--warning, #9a6700); }
+  .bad { background: var(--destructive-surface, #fdeceb); color: var(--destructive, #b42318); }
+  .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .metric-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); gap: 12px; margin-bottom: 8px; }
+  .metric .l { font-size: 12px; color: var(--muted-foreground, #888); }
+  .rec-list { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+  .rec-list li { margin-bottom: 6px; }
+  .note { font-size: 12px; color: var(--muted-foreground, #777); margin-top: 10px; }
+  .danger-note { margin-top:12px; padding: 10px 12px; border-radius: var(--radius-sm, 10px); background: var(--secondary, #f2f2f2); font-size: 12.5px; }
+  .flex2 { display:grid; grid-template-columns: 130px 1fr; gap:10px; align-items: end; }
+  button[type=submit] { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <button class="btn-export" id="btnExport" type="button">📷 导出配方卡片</button>
+  <h1>猫咪熟自制配比计算器</h1>
+  <div class="sub">按 AAFCO / NRC 标准校验 · 内置烹饪损耗修正 · 数据源：USDA FoodData Central + 牛磺酸文献值（估算）</div>
+
+  <div class="card">
+    <h2>① 猫的基本信息</h2>
+    <div class="grid">
+      <div><label class="f">体重（kg，可输小数）</label><input type="number" id="w" value="5" min="1" max="15" step="any" inputmode="decimal"></div>
+      <div><label class="f">状态（能量系数）</label>
+        <select id="factor">
+          <option value="1.2" selected>成年已绝育（×1.2）</option>
+          <option value="1.0">减脂 / 易胖体质（×1.0）</option>
+          <option value="1.4">成年未绝育（×1.4）</option>
+          <option value="2.0">幼猫 4–12 月（×2.0）</option>
+          <option value="2.5">幼猫 &lt;4 月（×2.5）</option>
+        </select></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>② 选择食材并输入克重（生重）</h2>
+    <div class="tpl-row">
+      <button class="tpl-btn" type="button" id="btnClear">🧹 清空重填</button>
+    </div>
+    <input type="text" class="search" id="q" placeholder="搜索食材，如：鸡心、鸭、鲅鱼…">
+    <div id="foodList"></div>
+    <div class="note">牛磺酸为文献估算值（数据有自然波动）；鸭肉等 USDA 缺失项按保守值计算。所有数据均为生重口径。选肉参考：磷密度大致为 内脏 > 心脏 ≈ 鱼类 > 禽畜瘦肉；牛磺酸则 心脏 > 鱼类/贝类 > 肝 > 普通瘦肉。</div>
+  </div>
+
+  <div class="card">
+    <h2>②.5 我的配方（保存 / 载入）</h2>
+    <div class="flex2">
+      <input type="text" id="saveName" placeholder="配方名称，如：3月日常版" style="padding:7px 9px; border:1px solid var(--border,#ccc); border-radius:var(--radius-sm,10px); font-size:13px;">
+      <div><button class="mini-btn" id="btnSave" type="button">💾 保存当前配方</button></div>
+    </div>
+    <div id="savedList" style="margin-top:10px"></div>
+    <div class="note">配方保存在浏览器本地（localStorage），换浏览器/设备不会同步。</div>
+  </div>
+
+  <div class="card">
+    <h2>③ 烹饪方式（影响损耗修正系数）</h2>
+    <select id="cook">
+      <option value="steam" selected>蒸 · 汁水保留（推荐，损耗最小）</option>
+      <option value="boilkeep">煮 · 连汤保留</option>
+      <option value="boildrop">煮 · 弃汤（牛磺酸/水溶性维生素损失最大，不推荐）</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <h2>④ 额外补剂（选填，计入总量）</h2>
+    <div class="grid">
+      <div><label class="f">碳酸钙粉（g，含钙 40%）</label><input type="number" id="sCa" value="0" min="0" step="0.5"></div>
+      <div><label class="f">蛋壳粉（g，含钙 38%）</label><input type="number" id="sEgg" value="0" min="0" step="0.5"></div>
+      <div><label class="f">牛磺酸粉（mg）</label><input type="number" id="sTaur" value="0" min="0" step="100"></div>
+      <div><label class="f">维生素 D3（IU）</label><input type="number" id="sVd" value="0" min="0" step="100"></div>
+      <div><label class="f">维生素 E（IU）</label><input type="number" id="sVe" value="0" min="0" step="10"></div>
+      <div><label class="f">维生素 B1（mg）</label><input type="number" id="sB1" value="0" min="0" step="1"></div>
+      <div><label class="f">碘（µg，如海带片）</label><input type="number" id="sIo" value="0" min="0" step="10"></div>
+    </div>
+    <div class="note">补剂须在食物放凉至 40°C 以下再加入，避免高温破坏。</div>
+  </div>
+
+  <div class="card" id="result">
+    <h2>⑤ 计算结果</h2>
+    <div id="resBody"><div class="note">在上方勾选食材并输入克重后，这里会显示营养校验与补剂建议。</div></div>
+  </div>
+
+  <div class="card">
+    <h2>安全红线（无论配方如何都适用）</h2>
+    <div class="danger-note">
+      禁止：葱/蒜/韭菜/洋葱、熟骨头（可划伤肠道）、生蛋白（抗生物素蛋白）、盐和调味料、金枪鱼等大型鱼（汞）。<br>
+      肝脏总量建议 ≤5–7%（维生素 A 中毒风险）；熟自制长期喂养必须补钙+牛磺酸+VB1+碘等微量元素；鱼为主的配方注意 VB1（硫胺素酶）。<br>
+      换食过渡 7–10 天；每半年体检关注血钙/磷与体重。本工具为估算参考，不替代兽医营养师建议。
+    </div>
+  </div>
+</div>
+
+<script>
+// 食材数据：每100g生重 [kcal, 蛋白g, 脂肪g, 钙mg, 磷mg, 牛磺酸mg, VA(IU), VD(IU), VE(IU), VB1(mg), 锌mg, 铜mg, 锰mg, 铁mg, 碘µg, 胆碱mg]
+const F = [
+ // 白肉
+ ["鸡胸肉（去皮，生）","白肉",120,22.5,2.6,4,214,34,9,4,0.3,0.06,0.7,0.05,0.012,0.4,2,68],
+ ["鸡小胸（鸡柳，生）","白肉",120,22.5,2.6,4,214,34,9,4,0.3,0.06,0.7,0.05,0.012,0.4,2,68],
+ ["鸡腿肉（去皮去骨，生）","白肉",145,18.6,8.1,10,168,90,57,8,0.3,0.08,1.5,0.07,0.02,1.0,3,70],
+ ["鸡腿肉（带皮，生）","白肉",187,16.5,12.5,11,155,85,65,8,0.3,0.08,1.4,0.07,0.02,1.0,3,70],
+ ["鸭腿肉（去皮去骨，生）","白肉",150,19.0,7.0,11,195,55,25,10,0.4,0.15,2.0,0.30,0.02,2.2,3,70],
+ ["鸭胸肉（去皮，生）","白肉",132,19.5,5.4,11,200,40,15,15,0.5,0.18,1.8,0.25,0.02,1.4,3,70],
+ ["鸭小胸（鸭柳，生）","白肉",132,19.5,5.4,11,200,40,15,15,0.5,0.18,1.8,0.25,0.02,1.4,3,70],
+ ["火鸡胸肉（去皮，生）","白肉",111,24.0,1.7,12,213,30,0,3,0.3,0.05,1.1,0.08,0.01,0.6,3,65],
+ // 红肉
+ ["瘦牛肉（里脊/后腿，生）","红肉",137,21.0,5.0,8,200,43,0,1,0.4,0.09,4.4,0.08,0.01,1.9,3,70],
+ ["牛霖（膝圆，生）","红肉",125,21.5,3.5,8,200,42,0,1,0.4,0.09,4.3,0.08,0.01,2.0,3,70],
+ ["牛腱子（生）","红肉",135,20.5,4.5,9,205,42,0,1,0.4,0.10,4.5,0.09,0.01,2.2,3,70],
+ ["瘦猪肉（里脊，生）","红肉",120,21.0,3.0,12,220,50,2,1,0.3,0.90,2.1,0.06,0.01,0.9,3,80],
+ ["兔肉（生）","红肉",114,21.5,2.5,12,190,40,0,1,0.2,0.08,1.1,0.10,0.02,1.5,3,65],
+ ["羊肉（瘦，生）","红肉",150,20.0,7.0,8,180,45,0,1,0.4,0.10,3.8,0.12,0.02,1.6,3,70],
+ ["鹿肉（腿肉，生）","红肉",120,21.5,2.5,8,190,40,0,1,0.4,0.05,3.2,0.50,0.02,3.0,3,70],
+ ["鹿肉（肩肉，生）","红肉",128,21.0,3.5,8,190,45,0,1,0.4,0.06,3.4,0.55,0.02,3.2,3,70],
+ // 心脏
+ ["鸡心（生）","心脏",150,15.3,9.6,15,178,140,20,5,0.3,0.15,3.5,0.45,0.05,5.0,5,120],
+ ["鸭心（生）","心脏",138,15.0,7.5,15,180,120,20,5,0.3,0.15,3.0,0.40,0.05,4.5,5,120],
+ ["牛心（生）","心脏",112,17.0,4.5,10,210,65,10,3,0.3,0.12,1.6,0.50,0.03,4.8,5,100],
+ ["猪心（生）","心脏",105,18.0,3.5,8,200,60,10,3,0.3,0.25,1.7,0.40,0.03,4.0,5,95],
+ // 肝脏
+ ["鸡肝（生）","肝脏（限量）",119,16.9,4.8,7,280,110,11000,16,0.7,0.33,3.9,0.60,0.15,5.5,10,250],
+ ["鸭肝（生）","肝脏（限量）",138,16.0,4.6,10,260,110,12000,30,0.9,0.40,4.0,4.00,0.20,6.5,12,260],
+ ["猪肝（生）","肝脏（限量）",130,19.0,3.6,12,310,60,28000,50,0.5,0.30,5.5,0.80,0.25,15.0,12,250],
+ ["牛肝（生）","肝脏（限量）",135,20.0,3.6,5,350,19,30000,40,0.5,0.25,5.0,8.00,0.30,5.5,12,490],
+ // 其他内脏
+ ["鸡肾（生）","其他内脏",105,16.0,3.0,12,250,25,100,5,0.3,0.30,1.5,0.60,0.10,5.0,12,150],
+ // 鱼类
+ ["鲅鱼/马鲛（生）","鱼类",145,19.3,6.3,12,250,700,150,360,1.0,0.10,0.8,0.10,0.02,0.8,30,70],
+ ["青花鱼/鲭鱼（生）","鱼类",180,18.7,10.1,15,220,650,130,340,1.1,0.12,0.8,0.10,0.02,1.0,25,70],
+ ["三文鱼（生）","鱼类",208,20.4,13.4,12,250,210,50,500,2.0,0.20,0.6,0.20,0.02,0.5,25,95],
+ ["沙丁鱼（带骨，生）","鱼类",208,24.6,11.4,240,480,500,100,480,2.0,0.08,1.3,0.20,0.05,2.5,35,65],
+ ["秋刀鱼（生）","鱼类",210,18.5,13.0,15,230,600,50,400,1.2,0.02,0.8,0.10,0.03,1.0,25,70],
+ ["鳕鱼（生）","鱼类",82,17.8,0.7,8,200,310,20,100,0.4,0.05,0.5,0.05,0.01,0.3,30,70],
+ // 贝类
+ ["青口贝/淡菜（鲜）","贝类",86,12.0,2.2,26,240,655,60,20,1.0,0.20,1.6,0.30,3.4,4.0,120,35],
+ // 其他
+ ["鸡蛋（全蛋）","其他",143,12.6,9.5,53,198,0,480,82,1.0,0.04,1.3,0.05,0.03,1.8,25,250],
+ ["鸡皮（生）","其他",345,9.0,32.0,4,100,30,60,5,0.5,0.02,0.7,0.05,0.01,0.5,2,30],
+ ["鸡脆骨（软骨，生）","其他",180,15.0,8.0,250,150,50,0,1,0.2,0.02,0.7,0.05,0.01,0.5,5,60],
+];
+// 字段索引
+const K=2,PRO=3,FAT=4,CA=5,PH=6,TA=7,VA=8,VD=9,VE=10,B1=11,ZN=12,CU=13,MN=14,FE=15,IO=16,CH=17;
+
+// 烹饪保留系数（食物部分）
+const COOK = {
+  steam:     {ta:.75,b1:.55,va:.85,vd:.85,ve:.85,min:.97,ch:.90},
+  boilkeep:  {ta:.60,b1:.45,va:.82,vd:.82,ve:.80,min:.97,ch:.85},
+  boildrop:  {ta:.30,b1:.20,va:.82,vd:.82,ve:.80,min:.90,ch:.80},
+};
+
+// AAFCO 成猫维持 · 湿粮口径（每1000 kcal ME）
+const STD = [
+  ["蛋白质","g",65,null],
+  ["脂肪","g",22.5,null],
+  ["钙","g",1.5,null],
+  ["磷","g",1.25,5.0],
+  ["牛磺酸","g",0.5,null],
+  ["维生素A","kIU",0.833,83.3],
+  ["维生素D","kIU",0.070,7.52],
+  ["维生素E","IU",10,null],
+  ["维生素B1","mg",1.4,null],
+  ["锌","mg",18.8,null],
+  ["铜","mg",1.25,null],
+  ["锰","mg",1.9,null],
+  ["铁","mg",20,null],
+  ["碘","mg",0.15,null],
+  ["胆碱","mg",600,null],
+];
+
+const $ = id => document.getElementById(id);
+const foodList = $("foodList");
+const state = {}; // name -> grams
+const LS_KEY = "cat-food-calc-v1";
+const LS_SAVED = "cat-food-calc-saved";
+
+function clearAll() {
+  Object.keys(state).forEach(k => delete state[k]);
+  ["sCa","sEgg","sTaur","sVd","sVe","sB1","sIo"].forEach(k => $(k).value = 0);
+  saveAll(); renderFoods(); calc();
+}
+
+// 防抖计算：输入过程中不闪动结果，停止输入 400ms 或失焦后才重算
+let calcTimer = null;
+function calcDebounced() {
+  clearTimeout(calcTimer);
+  calcTimer = setTimeout(calc, 400);
+}
+document.addEventListener("focusout", () => {
+  clearTimeout(calcTimer);
+  calc();
+});
+
+function getSaved() {
+  try { return JSON.parse(localStorage.getItem(LS_SAVED)) || {}; } catch(e) { return {}; }
+}
+function setSaved(obj) {
+  try { localStorage.setItem(LS_SAVED, JSON.stringify(obj)); } catch(e) {}
+}
+function snapshot() {
+  const foods = {};
+  Object.keys(state).forEach(k => { if (state[k] > 0) foods[k] = state[k]; });
+  return { foods, w: $("w").value, factor: $("factor").value, cook: $("cook").value,
+    sCa: $("sCa").value, sEgg: $("sEgg").value, sTaur: $("sTaur").value,
+    sVd: $("sVd").value, sVe: $("sVe").value, sB1: $("sB1").value, sIo: $("sIo").value };
+}
+function loadSnapshot(s) {
+  Object.keys(state).forEach(k => delete state[k]);
+  Object.assign(state, s.foods || {});
+  ["w","factor","cook","sCa","sEgg","sTaur","sVd","sVe","sB1","sIo"].forEach(k => { if (s[k]!=null) $(k).value = s[k]; });
+  saveAll(); renderFoods(); calc();
+}
+function renderSavedList() {
+  const box = $("savedList");
+  const saved = getSaved();
+  const keys = Object.keys(saved);
+  if (!keys.length) { box.innerHTML = `<div class="note" style="margin-top:4px">还没有保存的配方。填好食材后点「保存当前配方」。</div>`; return; }
+  box.innerHTML = "";
+  keys.sort((a,b) => saved[b].t - saved[a].t).forEach(name => {
+    const el = document.createElement("div"); el.className = "saved-item";
+    const d = saved[name];
+    const n = Object.keys(d.foods||{}).length;
+    el.innerHTML = `<span class="saved-name">${name} <small style="color:var(--muted-foreground,#999)">${n} 种食材</small></span>
+      <button class="mini-btn" data-load="${name}">载入</button>
+      <button class="mini-btn del" data-del="${name}">删除</button>`;
+    box.appendChild(el);
+  });
+  box.querySelectorAll("[data-load]").forEach(b => b.addEventListener("click", () => { loadSnapshot(getSaved()[b.dataset.load]); }));
+  box.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.confirm !== "1") {
+      b.dataset.confirm = "1"; b.textContent = "确认删除？";
+      setTimeout(() => { b.dataset.confirm = "0"; b.textContent = "删除"; }, 2500);
+      return;
+    }
+    const s = getSaved(); delete s[b.dataset.del]; setSaved(s); renderSavedList();
+  }));
+}
+
+function saveAll() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      state,
+      w: $("w").value, factor: $("factor").value, cook: $("cook").value,
+      sCa: $("sCa").value, sEgg: $("sEgg").value, sTaur: $("sTaur").value,
+      sVd: $("sVd").value, sVe: $("sVe").value, sB1: $("sB1").value, sIo: $("sIo").value
+    }));
+  } catch(e) {}
+}
+function loadAll() { /* 初始化不再自动恢复，保留函数供「我的配方」载入使用 */ }
+
+function renderFoods() {
+  const q = $("q").value.trim().toLowerCase();
+  foodList.innerHTML = "";
+  let cats = {};
+  F.forEach(f => {
+    if (q && !f[0].toLowerCase().includes(q) && !f[1].toLowerCase().includes(q)) return;
+    (cats[f[1]] = cats[f[1]] || []).push(f);
+  });
+  Object.keys(cats).forEach(cat => {
+    const h = document.createElement("div");
+    h.className = "cat-title"; h.textContent = cat; foodList.appendChild(h);
+    cats[cat].forEach(f => {
+      const row = document.createElement("div"); row.className = "food-row";
+      const g = state[f[0]] || 0;
+      row.innerHTML = `<div class="food-name">${f[0]}<small>${f[K]} kcal · 蛋白${f[PRO]}g · 脂肪${f[FAT]}g · 磷${f[PH]}mg / 100g</small></div>
+        <input type="number" min="0" step="any" inputmode="decimal" value="${g}" data-food="${f[0]}"><span class="unit">g</span>
+        <div class="row-total">${g ? (g*f[K]/100).toFixed(0)+" kcal" : ""}</div>`;
+      foodList.appendChild(row);
+    });
+  });
+  foodList.querySelectorAll("input[data-food]").forEach(inp => {
+    inp.addEventListener("input", () => {
+      const v = parseFloat(inp.value);
+      state[inp.dataset.food] = (isNaN(v)||v<=0) ? 0 : v;
+      const f = F.find(x => x[0]===inp.dataset.food);
+      inp.parentElement.querySelector(".row-total").textContent = state[inp.dataset.food] ? (state[inp.dataset.food]*f[K]/100).toFixed(0)+" kcal" : "";
+      saveAll();
+      calcDebounced();
+    });
+  });
+}
+
+function badge(v, min, max, warnAt) {
+  if (v < min) return `<span class="badge bad">缺口</span>`;
+  if (max!=null && v > max) return `<span class="badge bad">超标</span>`;
+  return `<span class="badge ok">达标</span>`;
+}
+
+function fmt(v, dec) { return v>=1000 ? v.toFixed(0) : v.toFixed(dec); }
+
+function calc() {
+  const r = $("resBody");
+  const used = F.filter(f => state[f[0]] > 0);
+  if (!used.length) { r.innerHTML = `<div class="note">在上方输入至少一种食材的克重。</div>`; window.__card = null; return; }
+
+  const c = COOK[$("cook").value];
+  // 食物部分汇总（生重→应用保留系数）
+  let kcal=0, pro=0, fat=0, ca=0, ph=0, ta=0, va=0, vd=0, ve=0, b1=0, zn=0, cu=0, mn=0, fe=0, io=0, ch=0, liverG=0, totalG=0;
+  used.forEach(f => {
+    const g = state[f[0]] / 100;
+    kcal += f[K]*g; totalG += state[f[0]];
+    pro += f[PRO]*g; fat += f[FAT]*g;
+    ca += f[CA]*g*c.min; ph += f[PH]*g*c.min;
+    ta += f[TA]*g*c.ta; va += f[VA]*g*c.va; vd += f[VD]*g*c.vd; ve += f[VE]*g*c.ve; b1 += f[B1]*g*c.b1;
+    zn += f[ZN]*g*c.min; cu += f[CU]*g*c.min; mn += f[MN]*g*c.min; fe += f[FE]*g*c.min; io += f[IO]*g*c.min; ch += f[CH]*g*c.ch;
+    if (f[1]==="肝脏（限量）") liverG += state[f[0]];
+  });
+  // 补剂（直接计入）
+  ca += ($("sCa").value||0)*0.4*1000/1 + ($("sEgg").value||0)*0.38*1000/1; // g→mg
+  ta += ($("sTaur").value||0);         // mg
+  vd += ($("sVd").value||0);           // IU
+  ve += ($("sVe").value||0);           // IU
+  b1 += ($("sB1").value||0);           // mg
+  io += ($("sIo").value||0);           // µg
+
+  const M = kcal / 1000; // 总能量倍数（1 M = 每1000kcal）
+  const per = x => M > 0 ? x / M : 0;
+  // 统一口径：每1000kcal ME，单位与 STD 完全一致（ca/ph/ta: g；va/vd: kIU；ve/b1/zn/cu/mn/fe/io/ch: mg/IU按STD）
+  const P = {
+    pro: per(pro),          // g
+    fat: per(fat),          // g
+    ca:  per(ca)/1000,      // g   (mg→g)
+    ph:  per(ph)/1000,      // g   (mg→g)
+    ta:  per(ta)/1000,      // g   (mg→g)
+    va:  per(va)/1000,      // kIU (IU→kIU)
+    vd:  per(vd)/1000,      // kIU (IU→kIU)
+    ve:  per(ve),           // IU
+    b1:  per(b1),           // mg
+    zn:  per(zn),           // mg
+    cu:  per(cu),           // mg
+    mn:  per(mn),           // mg
+    fe:  per(fe),           // mg
+    io:  per(io)/1000,      // mg  (µg→mg)
+    ch:  per(ch),           // mg
+  };
+  // STD 唯一真值源：stdMin(i) = 最小值（STD 显示单位）
+  const stdMin = i => STD[i][2];
+
+  // DER 与喂量
+  const W = parseFloat($("w").value)||5;
+  const RER = 70*Math.pow(W,0.75);
+  const DER = RER*parseFloat($("factor").value);
+  const kcalPerG = kcal/(totalG||1);
+  const feedG = kcalPerG>0 ? DER/kcalPerG : 0;
+  const days = feedG>0 ? totalG/feedG : 0;
+  const liverPct = totalG>0 ? liverG/totalG*100 : 0;
+
+  const ratio = ph>0 ? ca/ph : 0;
+
+  // ME 供能比（猫用修正 Atwater：蛋白3.5、脂肪8.5、碳水3.5 kcal/g）
+  const proKcal = pro*3.5, fatKcal = fat*8.5;
+  const carbKcal = Math.max(kcal - proKcal - fatKcal, 0);
+  const meSum = proKcal + fatKcal + carbKcal;
+  const mePro = meSum>0 ? proKcal/meSum*100 : 0;
+  const meFat = meSum>0 ? fatKcal/meSum*100 : 0;
+  const meCarb = meSum>0 ? carbKcal/meSum*100 : 0;
+  const meBadge = (v, lo, hi) => v>=lo && v<=hi ? `<span class="badge ok">达标</span>` : v<lo ? `<span class="badge bad">偏低</span>` : `<span class="badge warn">偏高</span>`;
+  const pfRatio = fat>0 ? pro/fat : 0;
+
+  // 补剂建议（整批总量，全部由 STD 推导，单位在注释中标注）
+  // ca: STD g→mg；ta: STD g→mg；vd: kIU→IU；ve: IU；b1: mg；io: mg→µg
+  const caNeed = Math.max(stdMin(2)*1000, ph*1.15) - ca;   // mg（ph 为 mg）
+  const taNeed = Math.max(stdMin(4)*1000 - ta, 0);          // mg
+  const vdNeed = Math.max(stdMin(6)*1000 - vd, 0);          // IU
+  const veNeed = Math.max(stdMin(7) - ve, 0);               // IU
+  const b1Need = Math.max(stdMin(8) - b1, 0);               // mg
+  const ioNeed = Math.max(stdMin(13)*1000 - io, 0);         // µg
+
+  let recs = [];
+  if (caNeed > 0) recs.push(`碳酸钙粉 <b>${(caNeed/0.4/1000).toFixed(1)} g</b>（或蛋壳粉 ${(caNeed/0.38/1000).toFixed(1)} g）——把钙提到 ≥1.5g/1000kcal 且钙磷比≥1.15:1`);
+  if (taNeed > 0) recs.push(`牛磺酸粉 <b>${taNeed.toFixed(0)} mg</b>——补到 0.5g/1000kcal（熟制已按保留系数扣损）`);
+  if (vdNeed > 0) recs.push(`维生素 D3 <b>${vdNeed.toFixed(0)} IU</b>（整批）`);
+  if (veNeed > 0) recs.push(`维生素 E <b>${veNeed.toFixed(0)} IU</b>（加鱼油时需再增加）`);
+  if (b1Need > 0) recs.push(`维生素 B1 <b>${b1Need.toFixed(1)} mg</b>（热损失大，熟自制几乎必补）`);
+  if (ioNeed > 0) recs.push(`碘 <b>${ioNeed.toFixed(0)} µg</b>（如海带片 225µg/粒的 ${(ioNeed/225).toFixed(1)} 粒）`);
+  const microGap = [P.zn<stdMin(9), P.cu<stdMin(10), P.mn<stdMin(11), P.fe<stdMin(12), P.ch<stdMin(14)].filter(Boolean).length;
+  if (microGap>0) recs.push(`锌/铜/锰/铁/胆碱 有 ${microGap} 项缺口——建议用猫用预混粉覆盖（单靠食材很难精确补齐）`);
+  if (!recs.length) recs.push("当前配方 + 补剂已全部达标，无需额外添加。");
+
+  // 配方调整建议（判断口径全部基于 P，与 STD/表显示一致：ph 按 g、ta 按 g、io 按 mg）
+  let tips = [];
+  if (liverPct > 7) tips.push(`<b>肝脏超 ${liverPct.toFixed(1)}%</b>：减少肝脏克数。VA 过量是中毒风险（不可逆），优先把猪肝/牛肝换成鸡肝（VA 约低 1/3），或直接砍量。`);
+  if (liverPct > 0 && liverPct < 3 && P.va < stdMin(5)) tips.push(`<b>肝脏偏少且 VA 缺口</b>：加肝到总量 4–5%（如 1000g 配方加 40–50g 鸡肝），比补 VA 制剂更安全（食物 VA 有自限性）。`);
+  if (liverPct === 0 && P.va < stdMin(5)) tips.push(`<b>完全没有肝脏</b>：VA 几乎必然不足。建议加 4–5% 鸡肝，这是熟自制最经典的缺口。`);
+  if (ratio < 1.1 && ph > 0) tips.push(`<b>钙磷比 ${ratio.toFixed(2)} 偏低</b>：纯肉磷高钙低是熟自制第一杀手。若已用钙粉仍低，检查是否忘称；也可用带骨鱼（沙丁鱼）替代部分钙粉。`);
+  if (P.ph > STD[3][3]) tips.push(`<b>磷 ${P.ph.toFixed(2)} g/1000kcal 超 AAFCO 上限 ${STD[3][3]}</b>：通常是内脏（肝/肾）或蛋黄占比过高——减少内脏比例，而不是换肉（所有瘦肉磷密度都相近，换肉没用）。仅肾病猫需要严格限磷。`);
+  else if (P.ph > 4.0) tips.push(`磷 ${P.ph.toFixed(2)} g/1000kcal 偏高（尚未超标）：不用换肉，按建议量把钙补足、维持钙磷比 1.1–1.5 即可；想微降可略减内脏/蛋黄。`);
+  if (ratio > 1.5) tips.push(`<b>钙磷比 ${ratio.toFixed(2)} 偏高</b>：钙粉加多了，按建议量回调，长期过高影响磷吸收。`);
+  if (meFat > 45) tips.push(`<b>脂肪供能 ${meFat.toFixed(1)}% 超标</b>：减鸡皮/带皮鸡腿/肥鱼（三文鱼、秋刀鱼），换鸡胸/牛霖/兔肉等瘦肉；易胖体质尤其要压到 40% 以下。`);
+  if (meFat < 30 && meFat > 0) tips.push(`<b>脂肪供能 ${meFat.toFixed(1)}% 偏低</b>：能量密度不足会导致喂量大、便多。可加少量鸡皮或鱼油（每 1000kcal 约 3–5g 鱼油）。`);
+  if (mePro < 45) tips.push(`<b>蛋白供能 ${mePro.toFixed(1)}% 偏低</b>：加瘦肉或心脏（心=高蛋白+高牛磺酸），减少纯脂肪类食材（鸡皮）。`);
+  const heartG = used.filter(f=>f[1]==="心脏").reduce((s,f)=>s+state[f[0]],0);
+  const heartPct = totalG>0 ? heartG/totalG*100 : 0;
+  if (heartPct === 0) tips.push(`<b>配方无心脏</b>：心脏（建议 10–15%）是天然牛磺酸主力，加了可显著减少牛磺酸粉用量。`);
+  if (heartPct > 20) tips.push(`<b>心脏占比 ${heartPct.toFixed(0)}% 偏高</b>：心脏脂肪不低，超过 20% 会推高脂肪供能比，换部分纯瘦肉。`);
+  if (P.ta < stdMin(4) && taNeed > 0 && heartPct < 10) tips.push(`牛磺酸缺口大且心脏少：双管齐下——心脏加到 10–15% + 按量补牛磺酸粉（煮制必损，补剂不能省）。`);
+  if (kcalPerG < 1.2) tips.push(`<b>能量密度 ${kcalPerG.toFixed(2)} kcal/g 偏低</b>：喂量会很大、猫吃不下。适度增加脂肪供能（脂肪到 30–35%）或减少高水分低能量食材。`);
+  if (!tips.length) tips.push("配方结构良好：蛋白/脂肪供能、钙磷比、肝脏占比都在合理区间。");
+
+  // 食材替换/加量建议（含克重，基于当前配方缺口动态计算；REQ 与 STD 同源，单位=整批原始单位）
+  // 关键改进：每条建议先做虚拟试算——模拟加上建议克重后的全局指标，只有不引入新红灯才推荐
+  let fixes = [];
+  const REQ = { va:stdMin(5)*1000*M, vd:stdMin(6)*1000*M, ta:stdMin(4)*1000*M, zn:stdMin(9)*M, fe:stdMin(12)*M, cu:stdMin(10)*M, ch:stdMin(14)*M }; // va: IU, vd: IU, ta: mg, zn/fe/cu/ch: mg（整批）
+  const swapLean = () => { const lean = used.filter(f=>["白肉","红肉"].includes(f[1])).sort((a,b)=>state[b[0]]-state[a[0]]); return lean[0] ? lean[0][0] : null; };
+  const dVA = REQ.va - va, dVD = REQ.vd - vd, dTa = REQ.ta - ta, dZn = REQ.zn - zn, dFe = REQ.fe - fe, dCu = REQ.cu - cu, dCh = REQ.ch - ch;
+
+  // 虚拟试算：加 addFoodName 克数 addG（可选同时减 swapName swapG）后，返回全局是否仍健康
+  const simulate = (addFoodName, addG, swapName, swapG) => {
+    const af = F.find(x => x[0]===addFoodName);
+    let k2 = kcal + af[K]*addG/100, f2 = fat + af[FAT]*addG/100, p2 = pro + af[PRO]*addG/100;
+    let g2 = totalG + addG, liver2 = liverG + (af[1]==="肝脏（限量）" ? addG : 0);
+    if (swapName && swapG > 0) {
+      const sf = F.find(x => x[0]===swapName);
+      k2 -= sf[K]*swapG/100; f2 -= sf[FAT]*swapG/100; p2 -= sf[PRO]*swapG/100;
+      g2 -= swapG; liver2 -= (sf[1]==="肝脏（限量）" ? swapG : 0);
+    }
+    const pk = p2*3.5, fk = f2*8.5, sum = pk+fk+Math.max(k2-pk-fk,0);
+    const meFat2 = sum>0 ? fk/sum*100 : 0, mePro2 = sum>0 ? pk/sum*100 : 0;
+    const liverPct2 = g2>0 ? liver2/g2*100 : 0;
+    const bads = [];
+    if (meFat2 > 45) bads.push("脂肪供能超标");
+    if (mePro2 < 45) bads.push("蛋白供能偏低");
+    if (liverPct2 > 7) bads.push("肝脏超上限");
+    return { ok: bads.length===0, bads, meFat2, liverPct2 };
+  };
+
+  // 通用推荐器：先试算，通过→推荐食材方案；不通过→给补剂方案并说明冲突
+  const tryFoodFix = (gapDesc, foodName, needG, unitLabel, adder, altFallback) => {
+    if (needG <= 0) return;
+    const sw = swapLean();
+    const sim = simulate(foodName, needG, sw, needG); // 等量替换主力瘦肉（总量不变）
+    if (sim.ok) {
+      fixes.push(`${gapDesc} → <b>${foodName}加约 ${needG.toFixed(0)}${unitLabel}</b>${sw?`（同时从${sw}减同量，保持总量不变）`:""}。`);
+    } else {
+      const simAdd = simulate(foodName, needG, null, 0); // 纯加不减
+      if (simAdd.ok) {
+        fixes.push(`${gapDesc} → <b>${foodName}加约 ${needG.toFixed(0)}${unitLabel}</b>（直接加，总量略增）。`);
+      } else {
+        fixes.push(`${gapDesc}：加 ${needG.toFixed(0)}${unitLabel} ${foodName} 会把${sim.bads.join("、")}（试算脂肪供能将达 ${simAdd.meFat2.toFixed(1)}%）——<b>改用补剂更稳妥</b>：${altFallback}`);
+      }
+    }
+  };
+
+  if (dVA > 0 && liverPct <= 7) {
+    const g = dVA/(11000*c.va/100);
+    tryFoodFix(`维A 缺口 ${dVA.toFixed(0)} IU`, "鸡肝（生）", g, "g", null, `或 VE 不动的情况下用猫用多维（含 VA）按说明补`);
+  }
+  if (dVD > 0) {
+    const g = dVD/(360*c.vd/100);
+    tryFoodFix(`VD 缺口 ${dVD.toFixed(0)} IU`, "鲅鱼/马鲛（生）", g, "g", null, `直接补 VD3 液 ${dVD.toFixed(0)} IU（整批）`);
+  }
+  if (dTa > 0) {
+    const g = dTa/(140*c.ta/100);
+    if (g > 400) fixes.push(`牛磺酸缺口 ${dTa.toFixed(0)} mg：所需鸡心约 ${g.toFixed(0)}g 过大，<b>直接补牛磺酸粉 ${dTa.toFixed(0)} mg</b>（整批）更实际。`);
+    else tryFoodFix(`牛磺酸缺口 ${dTa.toFixed(0)} mg`, "鸡心（生）", g, "g", null, `牛磺酸粉 ${dTa.toFixed(0)} mg（整批）`);
+  }
+  if (dZn > 0) tryFoodFix(`锌缺口 ${dZn.toFixed(1)} mg`, "牛霖（膝圆，生）", dZn/(4.3*c.min/100), "g", null, `葡萄糖酸锌片（按元素锌计 ${dZn.toFixed(1)} mg）`);
+  if (dFe > 0) tryFoodFix(`铁缺口 ${dFe.toFixed(1)} mg`, "鸡心（生）", dFe/(5.0*c.min/100), "g", null, `预混粉通常含铁，或按元素铁 ${dFe.toFixed(1)} mg 补`);
+  if (dCu > 0 && liverPct <= 7) tryFoodFix(`铜缺口 ${dCu.toFixed(2)} mg`, "鸭肝（生）", dCu/(4.0*c.min/100), "g", null, `预混粉覆盖`);
+  if (dCh > 0) tryFoodFix(`胆碱缺口 ${dCh.toFixed(0)} mg`, "鸡蛋（全蛋）", dCh/(250*c.ch/100), "g（约蛋黄来源）", null, `胆碱片（按标注剂量）`);
+
+  // 脂肪供能结构：换肉方案（含克重，同样带试算）
+  if (meFat > 45) {
+    const fatFoods = used.filter(f=>f[FAT]>=8 && f[1]!=="肝脏（限量）").sort((a,b)=>state[b[0]]*b[FAT]-state[a[0]]*a[FAT]);
+    if (fatFoods.length) {
+      const t = fatFoods[0], name = t[0], fd = t[FAT];
+      const deficitG = (fatKcal - 0.40*meSum)/8.5;
+      if (deficitG > 0) {
+        let R = deficitG/((fd-2.6)/100);
+        if (R > state[name]) R = state[name];
+        if (R >= 10) fixes.push(`脂肪供能超标：把 <b>${name} 换成鸡胸/牛霖约 ${R.toFixed(0)}g</b>（等重替换，脂肪 ${fd}g/100g → 2.6g/100g），可把脂肪供能压回 40% 左右。`);
+      }
+    }
+  }
+  if (meFat < 30 && meSum > 0) {
+    const deficitG = (0.32*meSum - fatKcal)/8.5;
+    if (deficitG > 0) fixes.push(`脂肪供能偏低：加 <b>鸡皮约 ${(deficitG/0.32).toFixed(0)}g</b>（32% 脂肪）或 <b>鱼油约 ${deficitG.toFixed(0)} ml</b>（纯脂肪，还补 omega-3），把脂肪供能提到 32% 左右。`);
+  }
+  if (!fixes.length) fixes.push("当前没有适合用食物解决的营养缺口；VB1/碘/锰/VE 等缺口需按补剂方案处理（食物端结构性难补）。");
+
+  // 表格行：值、单位与 STD 完全同源（g/kIU/IU/mg），徽章用同一对 min/max
+  const rows = [
+    ["蛋白质", P.pro.toFixed(1)+" g", P.pro, STD[0][2], STD[0][3]],
+    ["脂肪", P.fat.toFixed(1)+" g", P.fat, STD[1][2], STD[1][3]],
+    ["钙", P.ca.toFixed(2)+" g", P.ca, STD[2][2], STD[2][3]],
+    ["磷", P.ph.toFixed(2)+" g", P.ph, STD[3][2], STD[3][3]],
+    ["牛磺酸", P.ta.toFixed(2)+" g", P.ta, STD[4][2], STD[4][3]],
+    ["维生素A", P.va.toFixed(2)+" kIU", P.va, STD[5][2], STD[5][3]],
+    ["维生素D", P.vd.toFixed(3)+" kIU", P.vd, STD[6][2], STD[6][3]],
+    ["维生素E", P.ve.toFixed(0)+" IU", P.ve, STD[7][2], STD[7][3]],
+    ["维生素B1", P.b1.toFixed(2)+" mg", P.b1, STD[8][2], STD[8][3]],
+    ["锌", P.zn.toFixed(1)+" mg", P.zn, STD[9][2], STD[9][3]],
+    ["铜", P.cu.toFixed(2)+" mg", P.cu, STD[10][2], STD[10][3]],
+    ["锰", P.mn.toFixed(2)+" mg", P.mn, STD[11][2], STD[11][3]],
+    ["铁", P.fe.toFixed(1)+" mg", P.fe, STD[12][2], STD[12][3]],
+    ["碘", P.io.toFixed(3)+" mg", P.io, STD[13][2], STD[13][3]],
+    ["胆碱", P.ch.toFixed(0)+" mg", P.ch, STD[14][2], STD[14][3]],
+  ];
+  let trows = rows.map(([nm,val,v,mn,mx]) => {
+    const target = `${mn}${mx!=null? " ~ "+mx:"+"}`;
+    let b;
+    if (v < mn) b = `<span class="badge bad">缺 ${v>=100? (mn-v).toFixed(0) : (mn-v).toFixed(2)}</span>`;
+    else if (mx!=null && v > mx) b = `<span class="badge bad">超标 ${(v-mx).toFixed(2)}</span>`;
+    else b = `<span class="badge ok">达标</span>`;
+    return `<tr><td>${nm}</td><td>${val}</td><td>${target}</td><td>${b}</td></tr>`;
+  }).join("");
+
+  const ratioBadge = ratio>=1.1 && ratio<=1.5 ? `<span class="badge ok">达标</span>` : (ratio>0 ? `<span class="badge bad">失衡</span>`:"");
+  const liverBadge = liverPct<=5 ? `<span class="badge ok">安全</span>` : liverPct<=7 ? `<span class="badge warn">接近上限</span>` : `<span class="badge bad">维A风险</span>`;
+
+  // 供导出使用的数据快照
+  window.__card = {
+    used: used.map(f => ({ name: f[0], g: state[f[0]], cat: f[1] })),
+    W, DER: DER.toFixed(0), feedG: feedG.toFixed(0), kcalPerG: kcalPerG.toFixed(2),
+    totalG: totalG.toFixed(0), days: days.toFixed(1), ratio: ratio.toFixed(2), ratioOk: ratio>=1.1&&ratio<=1.5,
+    liverPct: liverPct.toFixed(1), liverOk: liverPct<=7, pfRatio: pfRatio.toFixed(1),
+    mePro: mePro.toFixed(1), meFat: meFat.toFixed(1), meCarb: meCarb.toFixed(1),
+    meProOk: mePro>=45&&mePro<=60, meFatOk: meFat>=30&&meFat<=45,
+    cook: $("cook").selectedOptions[0].textContent,
+    rows: rows.map(([nm,val,v,mn,mx]) => ({ nm, val, v, mn, mx, ok: v>=mn && (mx==null||v<=mx) })),
+    recs: recs.slice(0, 6), tips: tips.slice(0, 5), fixes: fixes.slice(0, 5),
+  };
+
+  // 分餐建议
+  const mealPlans = [[2,"两餐（早晚）"],[3,"三餐（早中晚）"],[4,"四餐（少食多餐）"]];
+  const mealHTML = mealPlans.map(([n,label]) => {
+    const g = feedG/n;
+    return `<div class="meal-box"><div class="l">${label}</div><div class="v">${g.toFixed(0)} g/餐</div><div class="l">约 ${(g/kcalPerG).toFixed(0)} kcal/餐</div></div>`;
+  }).join("");
+
+  r.innerHTML = `
+    <div class="metric-grid">
+      <div class="metric"><div class="l">每日能量需求 DER</div><div class="big">${DER.toFixed(0)} kcal</div><div class="l">RER ${RER.toFixed(0)} × 系数</div></div>
+      <div class="metric"><div class="l">建议日喂量（熟重≈生重）</div><div class="big">${feedG.toFixed(0)} g</div><div class="l">${kcalPerG.toFixed(2)} kcal/g</div></div>
+      <div class="metric"><div class="l">本批总重 / 可喂天数</div><div class="big">${totalG.toFixed(0)} g</div><div class="l">约 ${days.toFixed(1)} 天</div></div>
+      <div class="metric"><div class="l">钙磷比 Ca:P</div><div class="big">${ratio.toFixed(2)} : 1</div><div class="l">目标 1.1–1.5 : 1 ${ratioBadge}</div></div>
+      <div class="metric"><div class="l">肝脏占比</div><div class="big">${liverPct.toFixed(1)}%</div><div class="l">建议 ≤5–7% ${liverBadge}</div></div>
+      <div class="metric"><div class="l">蛋白:脂肪（重量比）</div><div class="big">${pfRatio.toFixed(1)} : 1</div><div class="l">常见均衡配方约 1.8–2.5 : 1</div></div>
+    </div>
+    <h2 style="margin-top:12px">分餐建议（日喂 ${feedG.toFixed(0)}g 拆分）</h2>
+    <div class="meal-grid">${mealHTML}</div>
+    <div class="note">猫胃小，建议 ≥2 餐；减脂猫适合 3–4 餐少食多餐（饱腹感更好）。数值为熟重≈生重口径。</div>
+    <h2 style="margin-top:12px">ME 供能比（蛋白 45–60% · 脂肪 30–45% · 碳水 &lt;10%）</h2>
+    <table>
+      <thead><tr><th>供能项</th><th>供能占比</th><th>建议区间</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>蛋白质供能</td><td>${mePro.toFixed(1)}%</td><td>45–60%</td><td>${meBadge(mePro,45,60)}</td></tr>
+        <tr><td>脂肪供能</td><td>${meFat.toFixed(1)}%</td><td>30–45%</td><td>${meBadge(meFat,30,45)}</td></tr>
+        <tr><td>碳水供能（估算）</td><td>${meCarb.toFixed(1)}%</td><td>&lt;10%</td><td>${meCarb<10?`<span class="badge ok">达标</span>`:`<span class="badge warn">偏高</span>`}</td></tr>
+      </tbody>
+    </table>
+    <div class="note">${meFat>44?`⚠️ 脂肪供能 ${meFat.toFixed(1)}% 已超过 44%——这是易胖体质猫应避开的高脂供能结构（如渴望/百利高蛋白同款问题），建议降低鸡皮/肥肉比例或增加瘦肉。<br>`:""}脂肪供能偏高的话优先减「鸡皮/带皮鸡腿/肥鱼」占比；偏低可少量加鸡皮或鱼油。碳水为差值估算，含纤维等误差。</div>
+    <h2 style="margin-top:16px">营养素校验（每1000kcal）</h2>
+    <table>
+      <thead><tr><th>营养素</th><th>实际（每1000kcal）</th><th>AAFCO 目标</th><th>状态</th></tr></thead>
+      <tbody>${trows}</tbody>
+    </table>
+    <h2 style="margin-top:16px">用食物补缺口（换肉/加肉方案，含克重）</h2>
+    <ol class="rec-list">${fixes.map(x=>`<li>${x}</li>`).join("")}</ol>
+    <h2 style="margin-top:16px">配方调整建议（结构问题）</h2>
+    <ol class="rec-list">${tips.map(x=>`<li>${x}</li>`).join("")}</ol>
+    <h2 style="margin-top:16px">补剂缺口建议（整批）</h2>
+    <ol class="rec-list">${recs.map(x=>`<li>${x}</li>`).join("")}</ol>
+    <div class="note" style="margin-top:16px">校验口径：AAFCO 成猫维持（湿粮/罐装基准，能量按 4000 kcal/kg DM 换算）。牛磺酸目标取罐装 0.5g/1000kcal 的保守值。ME 供能比采用猫用修正 Atwater 系数（蛋白3.5/脂肪8.5/碳水3.5）。数值为估算，食材自然波动 ±10–20% 正常。</div>
+  `;
+}
+
+["w","factor","cook","sCa","sEgg","sTaur","sVd","sVe","sB1","sIo"].forEach(id => $(id).addEventListener("input", () => { saveAll(); calcDebounced(); }));
+$("q").addEventListener("input", renderFoods);
+$("btnClear").addEventListener("click", () => {
+  const b = $("btnClear");
+  if (b.dataset.confirm !== "1") {
+    b.dataset.confirm = "1"; b.textContent = "确认清空？";
+    setTimeout(() => { b.dataset.confirm = "0"; b.textContent = "🧹 清空重填"; }, 2500);
+    return;
+  }
+  b.dataset.confirm = "0"; b.textContent = "🧹 清空重填";
+  clearAll();
+});
+$("btnSave").addEventListener("click", () => {
+  const name = $("saveName").value.trim();
+  const btn = $("btnSave");
+  const flash = (msg) => { const old = btn.textContent; btn.textContent = msg; setTimeout(() => btn.textContent = "💾 保存当前配方", 2000); };
+  if (!name) { flash("请先填名称"); return; }
+  if (!Object.keys(state).some(k => state[k]>0)) { flash("当前没有食材"); return; }
+  const s = getSaved();
+  s[name] = Object.assign(snapshot(), { t: Date.now() });
+  setSaved(s);
+  $("saveName").value = "";
+  renderSavedList();
+  flash(`已保存「${name}」`);
+});
+
+// 导出配方卡片为 PNG
+$("btnExport").addEventListener("click", () => {
+  const d = window.__card;
+  if (!d) return;
+  const W = 860, PAD = 32;
+  const SCALE = 2; // 2x 清晰度
+  // 预计算高度
+  const foodLines = d.used.length;
+  const secH = (title, items, itemH=22) => 40 + title*0 + (title?28:0) + items*itemH;
+  let H = 0;
+  H += 96; // 标题+猫信息
+  H += 36 + foodLines*24; // 食材
+  H += 96; // 关键指标 2行
+  H += 120; // ME供能比
+  H += 40 + d.rows.length*30 + 8; // 校验表
+  H += d.fixes.length ? 40 + d.fixes.length*44 : 0;
+  H += d.tips.length ? 40 + d.tips.length*40 : 0;
+  H += d.recs.length ? 40 + d.recs.length*44 : 0;
+  H += 60; // 底注
+  H = Math.max(H, 700);
+
+  const cv = document.createElement("canvas");
+  cv.width = W*SCALE; cv.height = H*SCALE;
+  const x = cv.getContext("2d");
+  x.scale(SCALE, SCALE);
+  const light = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+  const fg = "#1a1a1a", sub = "#666", line = "#e5e5e5", card = "#ffffff", bg = "#fafafa";
+  const okC = "#1a7f37", badC = "#b42318", warnC = "#9a6700";
+  x.fillStyle = bg; x.fillRect(0,0,W,H);
+  x.textBaseline = "top";
+  const strip = (s) => s.replace(/<[^>]+>/g, "");
+
+  let y = PAD;
+  // 标题
+  x.fillStyle = fg; x.font = "bold 26px -apple-system, PingFang SC, sans-serif";
+  x.fillText("猫咪熟自制配方卡片", PAD, y); y += 40;
+  x.fillStyle = sub; x.font = "13px -apple-system, PingFang SC, sans-serif";
+  x.fillText(`${d.W}kg 猫 · DER ${d.DER} kcal · 日喂 ${d.feedG}g · ${d.kcalPerG} kcal/g · ${d.cook}`, PAD, y); y += 30;
+
+  const panel = (h) => { x.fillStyle = card; x.strokeStyle = line; x.lineWidth = 1; const rr=(a,b,w,h,r)=>{x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.closePath();}; rr(PAD, y, W-2*PAD, h, 12); x.fill(); x.stroke(); };
+
+  // 食材列表
+  const foodH = 48 + foodLines*24;
+  panel(foodH);
+  x.fillStyle = fg; x.font = "bold 15px -apple-system, PingFang SC, sans-serif";
+  x.fillText("配方食材（生重）", PAD+16, y+14);
+  x.fillStyle = sub; x.font = "12.5px -apple-system, PingFang SC, sans-serif";
+  d.used.forEach((f,i) => { x.fillText(`${f.name}  ${f.g}g`, PAD+16, y+44+i*24); });
+  y += foodH + 14;
+
+  // 关键指标
+  const keyH = 120;
+  panel(keyH);
+  const mets = [
+    ["Ca:P", d.ratio+":1", d.ratioOk], ["肝脏占比", d.liverPct+"%", d.liverOk],
+    ["蛋白:脂肪", d.pfRatio+":1", true], ["本批/天数", d.totalG+"g/"+d.days+"天", true],
+  ];
+  mets.forEach((m,i) => {
+    const mx = PAD+16 + i*(W-2*PAD-32)/4;
+    x.fillStyle = sub; x.font = "12px -apple-system, PingFang SC, sans-serif";
+    x.fillText(m[0], mx, y+16);
+    x.fillStyle = m[2] ? fg : badC; x.font = "bold 22px -apple-system, PingFang SC, sans-serif";
+    x.fillText(m[1], mx, y+36);
+  });
+  x.fillStyle = sub; x.font = "12px -apple-system, PingFang SC, sans-serif";
+  x.fillText(`ME供能：蛋白 ${d.mePro}% ${d.meProOk?"✓":"✗"} · 脂肪 ${d.meFat}% ${d.meFatOk?"✓":"✗"} · 碳水 ${d.meCarb}%`, PAD+16, y+80);
+  y += keyH + 14;
+
+  // 校验表
+  const tblH = 44 + d.rows.length*30;
+  panel(tblH);
+  x.fillStyle = fg; x.font = "bold 15px -apple-system, PingFang SC, sans-serif";
+  x.fillText("营养素校验（每1000kcal, AAFCO 成猫维持）", PAD+16, y+14);
+  x.font = "13px -apple-system, PingFang SC, sans-serif";
+  d.rows.forEach((rw,i) => {
+    const ry = y+44+i*30;
+    x.fillStyle = sub; x.fillText(rw.nm, PAD+16, ry+6);
+    x.fillStyle = fg; x.textAlign = "right";
+    x.fillText(rw.val, W-PAD-160, ry+6);
+    x.fillStyle = sub;
+    x.fillText(`${rw.mn}${rw.mx!=null? " ~ "+rw.mx : " +"}`, W-PAD-90, ry+6);
+    x.fillStyle = rw.ok ? okC : (rw.v < rw.mn ? badC : warnC);
+    x.fillText(rw.ok ? "达标" : (rw.v < rw.mn ? "缺口" : "超标"), W-PAD-16, ry+6);
+    x.textAlign = "left";
+    x.strokeStyle = line; x.beginPath(); x.moveTo(PAD+16, ry+28); x.lineTo(W-PAD-16, ry+28); x.stroke();
+  });
+  y += tblH + 14;
+
+  // 建议区（换肉方案 / 结构调整 / 补剂）
+  const drawList = (title, items, color) => {
+    if (!items.length) return;
+    const ih = 40 + items.length*44;
+    panel(ih);
+    x.fillStyle = fg; x.font = "bold 15px -apple-system, PingFang SC, sans-serif";
+    x.fillText(title, PAD+16, y+14);
+    x.font = "12.5px -apple-system, PingFang SC, sans-serif";
+    items.forEach((t,i) => {
+      const txt = strip(t);
+      // 简单换行
+      const maxW = W-2*PAD-32-16;
+      const words = txt.split(""); let line1 = "", lines = [];
+      words.forEach(ch => { if (x.measureText(line1+ch).width > maxW) { lines.push(line1); line1 = ch; } else line1 += ch; });
+      if (line1) lines.push(line1);
+      lines.slice(0,2).forEach((ln,j) => { x.fillStyle = color; x.fillText((i===0&&j===0?"· ":"  ")+ln, PAD+32, y+42+i*44+j*17); });
+    });
+    y += ih + 14;
+  };
+  drawList("用食物补缺口", d.fixes, fg);
+  drawList("配方调整建议", d.tips, warnC);
+  drawList("补剂建议", d.recs, fg);
+
+  // 底注
+  x.fillStyle = sub; x.font = "11.5px -apple-system, PingFang SC, sans-serif";
+  x.fillText("数据为估算（USDA+文献值，含烹饪损耗修正），不替代兽医营养师建议。生成自猫咪熟自制配比计算器。", PAD, y+8);
+
+  const a = document.createElement("a");
+  a.download = "猫饭配方卡片.png";
+  a.href = cv.toDataURL("image/png");
+  a.click();
+});
+// 初始化：所有输入从零开始（上次数据只在「我的配方」保存记录里，载入才恢复）
+renderFoods();
+renderSavedList();
+calc();
+</script>
+</body>
+</html>
