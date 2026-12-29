@@ -760,13 +760,22 @@ $("btnExport").addEventListener("click", () => {
     x.font = "13px -apple-system, PingFang SC, sans-serif";
     d.rx.forEach((it,i) => {
       const ry = y+44+i*30;
-      x.fillStyle = fg; x.fillText(it.name, PAD+16, ry+6);
-      x.fillStyle = badC; x.font = "bold 13px -apple-system, PingFang SC, sans-serif";
-      x.textAlign = "right"; x.fillText(it.dose, W-PAD-200, ry+6);
-      x.font = "13px -apple-system, PingFang SC, sans-serif";
-      x.fillStyle = sub;
-      if (it.note) x.fillText(it.note, W-PAD-190, ry+6);
-      x.textAlign = "left"; x.fillStyle = fg; x.font = "13px -apple-system, PingFang SC, sans-serif";
+      const font13 = "13px -apple-system, PingFang SC, sans-serif";
+      const bold13 = "bold 13px -apple-system, PingFang SC, sans-serif";
+      // 剂量：固定最右侧右对齐
+      x.fillStyle = badC; x.font = bold13; x.textAlign = "right";
+      x.fillText(it.dose, W-PAD-16, ry+6);
+      // 名称：左对齐，与剂量留出安全距离（剂量最长按 180px 预留）
+      x.textAlign = "left"; x.fillStyle = fg; x.font = font13;
+      x.fillText(it.name, PAD+16, ry+6);
+      // 备注：灰色小字，画在名称与剂量之间的中间区域，超宽截断
+      if (it.note) {
+        x.fillStyle = sub;
+        const noteMax = W-2*PAD-16-16-180-24; // 右侧给剂量留 180px+16 边距
+        let note = it.note;
+        while (note.length > 1 && x.measureText(note).width > noteMax) note = note.slice(0, -1);
+        x.fillText(note, PAD+16+220, ry+6);
+      }
       x.strokeStyle = line; x.beginPath(); x.moveTo(PAD+16, ry+28); x.lineTo(W-PAD-16, ry+28); x.stroke();
     });
     y += rxH + 14;
