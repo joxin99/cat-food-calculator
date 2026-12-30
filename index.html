@@ -24,6 +24,12 @@
   .meal-box { padding: 10px 12px; border: 1px solid var(--border, #eee); border-radius: var(--radius-sm, 10px); background: var(--secondary, #fafafa); }
   .meal-box .l { font-size: 11.5px; color: var(--muted-foreground, #888); }
   .meal-box .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .float-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card, #fff); border-top: 1px solid var(--border, #e2e2e2); box-shadow: 0 -2px 12px rgba(0,0,0,.08); padding: 8px 16px; display: none; align-items: center; gap: 16px; cursor: pointer; z-index: 50; font-size: 12.5px; }
+  .float-bar.show { display: flex; }
+  .float-bar .fb-item { white-space: nowrap; color: var(--muted-foreground, #888); }
+  .float-bar .fb-item b { color: var(--foreground, #1a1a1a); font-variant-numeric: tabular-nums; }
+  .float-bar .fb-rx { margin-left: auto; color: var(--destructive, #b42318); font-weight: 600; }
+  .rx-brand { width: 200px; max-width: 40%; font-size: 12.5px; padding: 4px 6px; border: 1px solid var(--border, #ccc); border-radius: var(--radius-sm, 10px); background: var(--input, #fff); color: inherit; }
   @media (max-width: 640px) {
     .wrap { padding: 14px 10px 50px; }
     h1 { font-size: 19px; padding-right: 120px; }
@@ -31,6 +37,9 @@
     .food-row { flex-wrap: wrap; }
     .row-total { width: auto; text-align: left; }
     .big { font-size: 20px; }
+    .rx-brand { width: 100%; max-width: 100%; }
+    .float-bar { flex-wrap: nowrap; overflow-x: auto; gap: 10px; font-size: 11.5px; }
+    .float-bar .fb-rx { margin-left: 0; }
   }  h1 { font-size: 22px; margin: 8px 0 4px; }
   .sub { color: var(--muted-foreground, #666); font-size: 13px; margin-bottom: 20px; }
   .card { background: var(--card, #fff); border: 1px solid var(--border, #e2e2e2); border-radius: var(--radius, 16px); padding: 16px; margin-bottom: 16px; }
@@ -49,10 +58,14 @@
   .food-row .unit { font-size: 12px; color: var(--muted-foreground, #999); width: 22px; }
   .row-total { font-size: 12px; color: var(--muted-foreground, #999); width: 90px; text-align: right; font-variant-numeric: tabular-nums; }
   table { width:100%; border-collapse: collapse; font-size: 13px; }
+  .tbl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tbl-scroll table { min-width: 560px; }
+  .tbl-scroll::-webkit-scrollbar { height: 5px; }
+  .tbl-scroll::-webkit-scrollbar-thumb { background: var(--border, #ccc); border-radius: 999px; }
   th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border, #eee); font-variant-numeric: tabular-nums; }
   th:first-child, td:first-child { text-align: left; }
   th { font-size: 12px; color: var(--muted-foreground, #888); font-weight: 600; }
-  .badge { display:inline-block; padding: 1px 8px; border-radius: var(--radius-pill, 999px); font-size: 11.5px; font-weight: 500; }
+  .badge { display:inline-block; padding: 1px 8px; border-radius: var(--radius-pill, 999px); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
   .ok { background: var(--success-surface, #e7f6ec); color: var(--success, #1a7f37); }
   .warn { background: var(--warning-surface, #fdf3d7); color: var(--warning, #9a6700); }
   .bad { background: var(--destructive-surface, #fdeceb); color: var(--destructive, #b42318); }
@@ -72,6 +85,13 @@
   <button class="btn-export" id="btnExport" type="button">📷 导出配方卡片</button>
   <h1>猫咪熟自制配比计算器</h1>
   <div class="sub">按 AAFCO / NRC 标准校验 · 内置烹饪损耗修正 · 数据源：USDA FoodData Central + 牛磺酸文献值（估算）</div>
+  <div class="float-bar" id="floatBar" title="点击查看完整结果">
+    <span class="fb-item">本批 <b id="fbTotal">0g</b></span>
+    <span class="fb-item"><b id="fbKcal">0</b> kcal</span>
+    <span class="fb-item">Ca:P <b id="fbRatio">—</b></span>
+    <span class="fb-item">日喂 <b id="fbFeed">0g</b></span>
+    <span class="fb-rx" id="fbRx"></span>
+  </div>
 
   <div class="card">
     <h2>① 猫的基本信息</h2>
@@ -222,6 +242,57 @@ const STD = [
   ["胆碱","mg",600,null],
 ];
 
+// 补剂品牌库：key 对应缺口项；每个产品 [品牌名, 有效成分描述, 含量(元素量/单位), 单位形态, 换算说明]
+// dose 换算：doseValue = 需求量(元素) / 含量per单位 → 单位数
+const BRANDS = {
+  ca: [
+    { n: "通用碳酸钙粉", unit: "g", val: 0.40, label: "含钙40%", note: "食品级即可" },
+    { n: "Now Foods 碳酸钙粉", unit: "g", val: 0.40, label: "含钙约40%，成分干净", note: "0.6g/100g肉好算" },
+    { n: "Now Foods 柠檬酸钙粉", unit: "g", val: 0.20, label: "3g含600mg元素钙", note: "好溶解、适合老猫幼猫，用量约为碳酸钙的2倍" },
+    { n: "蛋壳粉（自制/Eggshellent）", unit: "g", val: 0.38, label: "含钙约38%", note: "自制须彻底煮沸磨细" },
+  ],
+  ta: [
+    { n: "通用牛磺酸粉", unit: "g", val: 0.99, label: "纯度99%", note: "" },
+    { n: "Now Foods 牛磺酸粉", unit: "g", val: 1.0, label: "纯牛磺酸 1000mg/g", note: "无辅料，主流款" },
+    { n: "楚牛牛磺酸（国产）", unit: "g", val: 0.996, label: "纯度99.6% GB14759-2010", note: "认准「楚牛」字样防假货" },
+    { n: "Now Foods 牛磺酸胶囊 500mg", unit: "粒", val: 500, label: "500mg/粒", note: "嫌拆胶囊麻烦就买粉" },
+  ],
+  io: [
+    { n: "Now Foods 碘化钾片 225µg", unit: "粒", val: 225, label: "碘225µg/粒", note: "认准180片装，别买错成人款" },
+    { n: "Now Foods 海带胶囊 325µg", unit: "粒", val: 325, label: "碘325µg/粒", note: "好溶解" },
+    { n: "Now Foods 海带片 150µg", unit: "片", val: 150, label: "碘150µg/片", note: "" },
+    { n: "Life-flo 碘液", unit: "滴", val: 150, label: "约150µg/滴（以标签为准）", note: "滴管控量不稳，长期建议片剂" },
+  ],
+  b1: [
+    { n: "国药准字复合维B片", unit: "片", val: 3, label: "B1 3mg/片", note: "便宜好买；通常不含B12需额外补" },
+    { n: "Nature's Plus 复合维B", unit: "片", val: 10, label: "B1 10mg/片", note: "汤普森停产后的主流替代，含米糠" },
+    { n: "汤普森 B-50（停产）", unit: "片", val: 50, label: "B1 50mg/片", note: "剂量大适合大批量，已停产" },
+    { n: "B族片（按标签B1计）", unit: "片", val: 10, label: "假设B1 10mg/片", note: "买前翻配料表：避开酒石酸和乙醇" },
+  ],
+  zn: [
+    { n: "Now Foods 吡啶甲酸锌 50mg", unit: "粒", val: 50, label: "元素锌50mg/粒（螯合型）", note: "吸收率比无机锌好" },
+    { n: "葡萄糖酸锌片 70mg", unit: "片", val: 10, label: "元素锌约10mg/70mg片", note: "药店有售，按元素锌换算" },
+    { n: "葡萄糖酸锌口服液", unit: "ml", val: 3.5, label: "元素锌约3.5mg/10ml（看标签）", note: "须严格按量，别过量" },
+  ],
+  vd: [
+    { n: "VD3 液/胶囊（按标签）", unit: "IU", val: 1, label: "直接按IU计", note: "常见400/1000/2000IU规格" },
+  ],
+  ve: [
+    { n: "VE 软胶囊（按标签）", unit: "IU", val: 1, label: "直接按IU计", note: "常见100/400IU规格，剪开挤入" },
+  ],
+  mn: [
+    { n: "锰片 10mg", unit: "片", val: 10, label: "锰10mg/片", note: "较难单补，也可用猫用预混粉" },
+  ],
+  fe: [
+    { n: "螯合铁（按标签）", unit: "mg", val: 1, label: "按元素铁计", note: "仅缺时补，勿过量" },
+  ],
+  ch: [
+    { n: "胆碱片（按标签）", unit: "mg", val: 1, label: "按元素胆碱计", note: "可用鸡蛋替代（蛋黄250mg/个）" },
+  ],
+};
+// 当前选中的品牌（key -> BRANDS[key] 的索引）
+const brandSel = {};
+
 const $ = id => document.getElementById(id);
 const foodList = $("foodList");
 const state = {}; // name -> grams
@@ -234,11 +305,11 @@ function clearAll() {
   saveAll(); renderFoods(); calc();
 }
 
-// 防抖计算：输入过程中不闪动结果，停止输入 400ms 或失焦后才重算
+// 防抖计算：输入中不闪动，停 200ms（接近实时）或失焦立即重算
 let calcTimer = null;
 function calcDebounced() {
   clearTimeout(calcTimer);
-  calcTimer = setTimeout(calc, 400);
+  calcTimer = setTimeout(calc, 200);
 }
 document.addEventListener("focusout", () => {
   clearTimeout(calcTimer);
@@ -553,14 +624,64 @@ function calc() {
   let trows = rows.map(([nm,val,v,mn,mx]) => {
     const target = `${mn}${mx!=null? " ~ "+mx:"+"}`;
     let b;
-    if (v < mn) b = `<span class="badge bad">缺 ${v>=100? (mn-v).toFixed(0) : (mn-v).toFixed(2)}</span>`;
-    else if (mx!=null && v > mx) b = `<span class="badge bad">超标 ${(v-mx).toFixed(2)}</span>`;
+    if (v < mn) b = `<span class="badge bad">缺${v>=100? (mn-v).toFixed(0) : (mn-v).toFixed(1)}</span>`;
+    else if (mx!=null && v > mx) b = `<span class="badge bad">超${v>=100? (v-mx).toFixed(0) : (v-mx).toFixed(1)}</span>`;
     else b = `<span class="badge ok">达标</span>`;
     return `<tr><td>${nm}</td><td>${val}</td><td>${target}</td><td>${b}</td></tr>`;
   }).join("");
 
   const ratioBadge = ratio>=1.1 && ratio<=1.5 ? `<span class="badge ok">达标</span>` : (ratio>0 ? `<span class="badge bad">失衡</span>`:"");
   const liverBadge = liverPct<=5 ? `<span class="badge ok">安全</span>` : liverPct<=7 ? `<span class="badge warn">接近上限</span>` : `<span class="badge bad">维A风险</span>`;
+
+  // 补剂处方：按整批总量（你这批肉实际要称的量），页面+导出共用；必须先于 __card 定义
+  // 每项含品牌换算：dose = 需求元素量 / 品牌含量per单位
+  const rxRows = buildRx();
+  function buildRx() {
+    const rx = [];
+    const add = (key, name, needMg, note) => {
+      const brands = BRANDS[key] || [];
+      const bi = brandSel[key] || 0;
+      const b = brands[bi] || null;
+      let dose, brandTxt = "";
+      if (b) {
+        // 单位换算：val 为每单位含元素量（g类单位带小数、粒/片为整数、mg/µg/IU 为 1）
+        const units = needMg / b.val;
+        if (b.unit === "g") dose = `${(needMg/1000/ (b.val<1?b.val:1)).toFixed(2)} g`;
+        else if (b.unit === "mg") dose = `${needMg.toFixed(0)} mg`;
+        else if (b.unit === "IU") dose = `${needMg.toFixed(0)} IU`;
+        else dose = `${units < 10 ? units.toFixed(1) : units.toFixed(0)} ${b.unit}`;
+        brandTxt = `${b.n}（${b.label}）${b.note? " · "+b.note : ""}`;
+      } else {
+        dose = `${needMg >= 1000 ? (needMg/1000).toFixed(1)+" g" : needMg.toFixed(0) + " mg"}`;
+      }
+      rx.push({ key, name, dose, brand: brandTxt, note, brands, needMg });
+    };
+    if (caNeed > 0) add("ca", "碳酸钙粉", caNeed, "钙源；把钙提到 ≥1.5g/1000kcal 且 Ca:P≥1.15");
+    if (taNeed > 0) add("ta", "牛磺酸粉", taNeed, "水溶性，宁多勿少");
+    if (vdNeed > 0) add("vd", "维生素 D3", vdNeed, "鱼不足时必补");
+    if (veNeed > 0) add("ve", "维生素 E", veNeed, "加鱼油时需再增加");
+    if (b1Need > 0) add("b1", "维生素 B1", b1Need, "热损失大，熟自制几乎必补");
+    if (ioNeed > 0) add("io", "碘（海带/碘化钾）", ioNeed, "内陆食材普遍贫碘");
+    if (P.zn < stdMin(9)) add("zn", "锌", stdMin(9)*M - zn, "红肉不足常见缺口");
+    if (P.mn < stdMin(11)) add("mn", "锰片", stdMin(11)*M - mn, "较难单补，可用预混粉");
+    if (P.fe < stdMin(12)) add("fe", "螯合铁", stdMin(12)*M - fe, "仅缺时补，勿过量");
+    if (P.ch < stdMin(14)) add("ch", "胆碱（蛋黄或胆碱片）", stdMin(14)*M - ch, "可用鸡蛋替代");
+    return rx;
+  }
+  const rxHTML = rxRows.length ? `
+    <h2 style="margin-top:16px">补剂处方（按本批 ${totalG.toFixed(0)}g / ${kcal.toFixed(0)} kcal，直接按这个量加）</h2>
+    <div class="tbl-scroll">
+    <table>
+      <thead><tr><th>补剂</th><th>需求量</th><th>选品牌 → 换算用量</th><th>说明</th></tr></thead>
+      <tbody>${rxRows.map(it => `<tr>
+        <td>${it.name}</td>
+        <td style="color:var(--destructive,#b42318);font-weight:600">${it.dose}</td>
+        <td>${it.brands && it.brands.length ? `<select class="rx-brand" data-key="${it.key}">${it.brands.map((b,i)=>`<option value="${i}"${(brandSel[it.key]||0)===i?" selected":""}>${b.n}</option>`).join("")}</select><div style="margin-top:4px;font-size:12px;color:var(--destructive,#b42318);font-weight:600" data-rxdose="${it.key}"></div><div style="font-size:11.5px;color:var(--muted-foreground,#888)" data-rxnote="${it.key}"></div>` : `<span style="color:var(--muted-foreground,#888)">按标签 IU 计</span>`}</td>
+        <td style="color:var(--muted-foreground,#888)">${it.note||"—"}</td>
+      </tr>`).join("")}</tbody>
+    </table>
+    </div>
+    <div class="note">需求量列为通用元素量；选品牌后自动换算为该产品的具体用量（克/粒/片）。B 族注意避开含酒石酸、乙醇的配方。粉剂/片剂碾碎，待食物放凉至 40°C 以下再加入。手机端表格可左右滑动查看全部列。</div>` : "";
 
   // 供导出使用的数据快照
   window.__card = {
@@ -573,24 +694,9 @@ function calc() {
     cook: $("cook").selectedOptions[0].textContent,
     rows: rows.map(([nm,val,v,mn,mx]) => ({ nm, val, v, mn, mx, ok: v>=mn && (mx==null||v<=mx) })),
     recs: recs.slice(0, 6), tips: tips.slice(0, 5), fixes: fixes.slice(0, 5),
-    // 补剂处方：由缺口直接换算（整批总量），导出图独立板块
-    rx: buildRx(),
+    // 补剂处方：由缺口直接换算（整批总量），页面表格+导出图共用
+    rx: rxRows,
   };
-
-  function buildRx() {
-    const rx = [];
-    if (caNeed > 0) rx.push({ name: "碳酸钙粉", dose: `${(caNeed/0.4/1000).toFixed(1)} g`, note: "或蛋壳粉 " + (caNeed/0.38/1000).toFixed(1) + " g" });
-    if (taNeed > 0) rx.push({ name: "牛磺酸粉", dose: `${taNeed.toFixed(0)} mg`, note: "分装后冷冻保存，喂前加" });
-    if (vdNeed > 0) rx.push({ name: "维生素 D3", dose: `${vdNeed.toFixed(0)} IU`, note: "VD3 液或胶囊" });
-    if (veNeed > 0) rx.push({ name: "维生素 E", dose: `${veNeed.toFixed(0)} IU`, note: "加鱼油时需再增加" });
-    if (b1Need > 0) rx.push({ name: "维生素 B1", dose: `${b1Need.toFixed(1)} mg`, note: "B族片碾碎，凉后加入" });
-    if (ioNeed > 0) rx.push({ name: "碘（海带/碘化钾）", dose: `${ioNeed.toFixed(0)} µg`, note: "≈225µg/粒海带片 " + (ioNeed/225).toFixed(1) + " 粒" });
-    if (P.zn < stdMin(9)) rx.push({ name: "锌（葡萄糖酸锌/螯合锌）", dose: `${(stdMin(9)*M - zn).toFixed(0)} mg 元素锌`, note: "" });
-    if (P.mn < stdMin(11)) rx.push({ name: "锰片", dose: `${(stdMin(11)*M - mn).toFixed(1)} mg`, note: "较难单补，可用预混粉" });
-    if (P.fe < stdMin(12)) rx.push({ name: "螯合铁", dose: `${(stdMin(12)*M - fe).toFixed(1)} mg`, note: "仅缺时补，勿过量" });
-    if (P.ch < stdMin(14)) rx.push({ name: "胆碱（蛋黄或胆碱片）", dose: `${(stdMin(14)*M - ch).toFixed(0)} mg`, note: "可加鸡蛋替代" });
-    return rx;
-  }
 
   // 分餐建议
   const mealPlans = [[2,"两餐（早晚）"],[3,"三餐（早中晚）"],[4,"四餐（少食多餐）"]];
@@ -612,6 +718,7 @@ function calc() {
     <div class="meal-grid">${mealHTML}</div>
     <div class="note">猫胃小，建议 ≥2 餐；减脂猫适合 3–4 餐少食多餐（饱腹感更好）。数值为熟重≈生重口径。</div>
     <h2 style="margin-top:12px">ME 供能比（蛋白 45–60% · 脂肪 30–45% · 碳水 &lt;10%）</h2>
+    <div class="tbl-scroll">
     <table>
       <thead><tr><th>供能项</th><th>供能占比</th><th>建议区间</th><th>状态</th></tr></thead>
       <tbody>
@@ -620,12 +727,17 @@ function calc() {
         <tr><td>碳水供能（估算）</td><td>${meCarb.toFixed(1)}%</td><td>&lt;10%</td><td>${meCarb<10?`<span class="badge ok">达标</span>`:`<span class="badge warn">偏高</span>`}</td></tr>
       </tbody>
     </table>
+    </div>
     <div class="note">${meFat>44?`⚠️ 脂肪供能 ${meFat.toFixed(1)}% 已超过 44%——这是易胖体质猫应避开的高脂供能结构（如渴望/百利高蛋白同款问题），建议降低鸡皮/肥肉比例或增加瘦肉。<br>`:""}脂肪供能偏高的话优先减「鸡皮/带皮鸡腿/肥鱼」占比；偏低可少量加鸡皮或鱼油。碳水为差值估算，含纤维等误差。</div>
-    <h2 style="margin-top:16px">营养素校验（每1000kcal）</h2>
+    <h2 style="margin-top:16px">营养素校验（每1000kcal，对照 AAFCO 标准）</h2>
+    <div class="tbl-scroll">
     <table>
       <thead><tr><th>营养素</th><th>实际（每1000kcal）</th><th>AAFCO 目标</th><th>状态</th></tr></thead>
       <tbody>${trows}</tbody>
     </table>
+    </div>
+    <div class="note">上表为标准化口径（每1000kcal），用于判断配方密度是否合格；实际要加多少补剂看下方「补剂处方」（已按本批总重换算）。</div>
+    ${rxHTML}
     <h2 style="margin-top:16px">用食物补缺口（换肉/加肉方案，含克重）</h2>
     <ol class="rec-list">${fixes.map(x=>`<li>${x}</li>`).join("")}</ol>
     <h2 style="margin-top:16px">配方调整建议（结构问题）</h2>
@@ -634,7 +746,53 @@ function calc() {
     <ol class="rec-list">${recs.map(x=>`<li>${x}</li>`).join("")}</ol>
     <div class="note" style="margin-top:16px">校验口径：AAFCO 成猫维持（湿粮/罐装基准，能量按 4000 kcal/kg DM 换算）。牛磺酸目标取罐装 0.5g/1000kcal 的保守值。ME 供能比采用猫用修正 Atwater 系数（蛋白3.5/脂肪8.5/碳水3.5）。数值为估算，食材自然波动 ±10–20% 正常。</div>
   `;
+  // 浮动结果条
+  const fb = $("floatBar");
+  $("fbTotal").textContent = totalG.toFixed(0) + "g";
+  $("fbKcal").textContent = kcal.toFixed(0);
+  $("fbRatio").textContent = ph>0 ? ratio.toFixed(2) : "—";
+  $("fbFeed").textContent = feedG.toFixed(0) + "g";
+  $("fbRx").textContent = rxRows.length ? `需补 ${rxRows.length} 项补剂 ↓` : "补剂已齐 ✓";
+  fb.classList.add("show");
+  // 品牌换算：渲染每行的具体用量
+  updateBrandRows(rxRows);
 }
+
+// 品牌选择与换算显示
+function updateBrandRows(rxRows) {
+  rxRows.forEach(it => {
+    const sel = document.querySelector(`select[data-key="${it.key}"]`);
+    if (!sel) return;
+    const render = () => {
+      const b = it.brands[parseInt(sel.value,10)] || it.brands[0];
+      // 需求元素量（mg）：从 dose 文本不好反推，用 brands 上挂的 need（在 buildRx 里存）
+      const need = it.needMg;
+      let txt, note = b.label + (b.note ? " · " + b.note : "");
+      if (b.unit === "g") {
+        // val 为每 g 含元素 g 数（如 0.40）；need 为 mg
+        txt = `${(need / 1000 / b.val).toFixed(2)} g`;
+      } else if (b.unit === "mg" || b.unit === "IU") {
+        txt = `${need.toFixed(need>=100?0:1)} ${b.unit}`;
+      } else {
+        const units = need / b.val;
+        txt = `${units < 10 ? units.toFixed(1) : units.toFixed(0)} ${b.unit}${units>=2 && (b.unit==="粒"||b.unit==="片") ? "（碾碎/掰开）" : ""}`;
+      }
+      const doseEl = document.querySelector(`[data-rxdose="${it.key}"]`);
+      const noteEl = document.querySelector(`[data-rxnote="${it.key}"]`);
+      if (doseEl) doseEl.textContent = "加 " + txt;
+      if (noteEl) noteEl.textContent = note;
+    };
+    sel.addEventListener("change", () => {
+      brandSel[it.key] = parseInt(sel.value, 10);
+      try { localStorage.setItem("cat-food-brands", JSON.stringify(brandSel)); } catch(e) {}
+      render();
+    });
+    // 初始化选中与首次渲染
+    if (brandSel[it.key] != null) sel.value = brandSel[it.key];
+    render();
+  });
+}
+try { Object.assign(brandSel, JSON.parse(localStorage.getItem("cat-food-brands")) || {}); } catch(e) {}
 
 ["w","factor","cook","sCa","sEgg","sTaur","sVd","sVe","sB1","sIo"].forEach(id => $(id).addEventListener("input", () => { saveAll(); calcDebounced(); }));
 $("q").addEventListener("input", renderFoods);
@@ -808,11 +966,36 @@ $("btnExport").addEventListener("click", () => {
   x.fillStyle = sub; x.font = "11.5px -apple-system, PingFang SC, sans-serif";
   x.fillText("数据为估算（USDA+文献值，含烹饪损耗修正），不替代兽医营养师建议。生成自猫咪熟自制配比计算器。", PAD, y+8);
 
-  const a = document.createElement("a");
-  a.download = "猫饭配方卡片.png";
-  a.href = cv.toDataURL("image/png");
-  a.click();
+  // 导出：桌面直接下载；移动端（Safari/微信等 a.download 受限）改为浮层展示，长按保存
+  const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  const url = cv.toDataURL("image/png");
+  if (!isMobile) {
+    const a = document.createElement("a");
+    a.download = "猫饭配方卡片.png";
+    a.href = url;
+    a.click();
+  } else {
+    // 移动端浮层：图片 + 提示长按保存
+    let ov = document.getElementById("exportOverlay");
+    if (ov) ov.remove();
+    ov = document.createElement("div");
+    ov.id = "exportOverlay";
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;overflow:auto;-webkit-overflow-scrolling:touch;padding:20px 10px;";
+    ov.innerHTML = `
+      <div style="max-width:${W}px;margin:0 auto;background:#fff;border-radius:14px;padding:14px 12px;">
+        <div style="font-size:14px;font-weight:600;margin-bottom:10px;text-align:center;">配方卡片已生成</div>
+        <img src="${url}" style="width:100%;height:auto;display:block;border-radius:8px;" alt="配方卡片">
+        <div style="font-size:12px;color:#888;margin:10px 0;text-align:center;">长按上方图片 → 存储到相册 / 存储图像</div>
+        <button type="button" id="exportClose" style="display:block;margin:6px auto 0;padding:8px 28px;border:1px solid #ccc;border-radius:999px;background:#f2f2f2;font-size:14px;cursor:pointer;">关闭</button>
+      </div>`;
+    document.body.appendChild(ov);
+    ov.querySelector("#exportClose").addEventListener("click", () => ov.remove());
+    ov.addEventListener("click", (e) => { if (e.target === ov) ov.remove(); });
+  }
 });
+// 点击浮动条跳到结果区
+$("floatBar").addEventListener("click", () => $("result").scrollIntoView({ behavior: "smooth" }));
+
 // 初始化：所有输入从零开始（上次数据只在「我的配方」保存记录里，载入才恢复）
 renderFoods();
 renderSavedList();
